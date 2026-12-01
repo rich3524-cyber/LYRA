@@ -23,7 +23,21 @@ const BUCKET = process.env.AWS_S3_BUCKET!
 // createPresignedPost with Conditions instead -- see
 // app/api/upload/presign/route.ts.
 
-/** Deletes an object from S3. */
+/**
+ * Deletes an object from S3.
+ *
+ * Currently has no caller. Its only one was the brand-guideline document
+ * delete, removed 2026-12-01 along with the rest of that never-wired upload.
+ *
+ * Kept deliberately, unlike getUploadPresignedUrl above: that helper was
+ * removed because leaving it exported invited the next upload route to
+ * reintroduce an unbounded PUT, whereas this one is not a hazard and is
+ * explicitly wanted. LYRA-Data-Register.md section 5.2 records that erasure
+ * deletes database rows but never S3 objects -- brand documents, media and
+ * workspace logos all survive account deletion as orphans -- and the fix for
+ * that is this function, called from the two deletion transactions. Removing
+ * it now would mean writing it again then.
+ */
 export async function deleteObject(key: string): Promise<void> {
   await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }))
 }
