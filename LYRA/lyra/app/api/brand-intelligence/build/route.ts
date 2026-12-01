@@ -3,7 +3,6 @@ import { requireAuth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { scrapeMultiplePages } from '@/services/brand-intelligence/scraper'
 import { buildBrandProfile } from '@/services/brand-intelligence/profile-builder'
-import { parseWorkspaceGuidelines } from '@/services/brand-intelligence/document-parser'
 import { analyzeSocialPosts } from '@/services/brand-intelligence/social-analyzer'
 import {
   suggestCrisisKeywords,
@@ -43,13 +42,15 @@ export async function POST(req: Request) {
       }
     }
 
-    // Guidelines: use manualGuidelines from request, or previously saved text, or S3 files
+    // Guidelines: from this request, or previously saved text.
+    //
+    // The third source used to be documents uploaded to S3. That upload had no
+    // UI and never had one -- the help docs said so in as many words ("there is
+    // no document upload -- guidelines are plain pasted text only") while the
+    // routes, the S3 presigning and the parser all existed and were reachable.
+    // No workspace had ever stored a document. Removed 2026-12-01.
     const savedUserGuidelines = (workspace.brandProfile?.postingPatterns as Record<string, unknown> | null)?.userGuidelines as string | undefined
-    const guidelinesText = (manualGuidelines as string | undefined)?.trim()
-      || savedUserGuidelines
-      || (workspace.brandProfile?.guidelineUrls?.length
-          ? await parseWorkspaceGuidelines(workspace.brandProfile.guidelineUrls)
-          : '')
+    const guidelinesText = (manualGuidelines as string | undefined)?.trim() || savedUserGuidelines || ''
 
     // Use published/scheduled posts from DB as social content signal
     const recentPosts = await prisma.post.findMany({

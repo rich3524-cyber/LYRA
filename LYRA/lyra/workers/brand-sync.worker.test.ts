@@ -23,9 +23,6 @@ vi.mock('@/services/brand-intelligence/scraper', () => ({
 vi.mock('@/services/brand-intelligence/profile-builder', () => ({
   buildBrandProfile: vi.fn(),
 }))
-vi.mock('@/services/brand-intelligence/document-parser', () => ({
-  parseWorkspaceGuidelines: vi.fn(),
-}))
 vi.mock('@/services/brand-intelligence/social-analyzer', () => ({
   analyzeSocialPosts: vi.fn(),
 }))
@@ -70,11 +67,10 @@ describe('processBrandSyncJob', () => {
     vi.mocked(analyzeSocialPosts).mockReturnValue(SOCIAL_INSIGHTS)
   })
 
-  it('preserves an existing userGuidelines value on the UPDATE branch (no existing brandProfile.guidelineUrls, so this is an update to an existing profile)', async () => {
+  it('preserves an existing userGuidelines value on the UPDATE branch', async () => {
     vi.mocked(prisma.workspace.findUnique).mockResolvedValue(
       mockWorkspace({
         brandProfile: {
-          guidelineUrls: [],
           postingPatterns: { guidelines: 'old', socialInsights: {}, userGuidelines: 'Always mention our 24/7 support.' },
         },
       }) as never
@@ -102,7 +98,6 @@ describe('processBrandSyncJob', () => {
     vi.mocked(prisma.workspace.findUnique).mockResolvedValue(
       mockWorkspace({
         brandProfile: {
-          guidelineUrls: [],
           postingPatterns: { userGuidelines: 'Always mention our 24/7 support.' },
         },
       }) as never
@@ -132,7 +127,7 @@ describe('processBrandSyncJob', () => {
   it('does not force a userGuidelines key into the upsert when the existing brandProfile has no userGuidelines set', async () => {
     vi.mocked(prisma.workspace.findUnique).mockResolvedValue(
       mockWorkspace({
-        brandProfile: { guidelineUrls: [], postingPatterns: { guidelines: 'old', socialInsights: {} } },
+        brandProfile: { postingPatterns: { guidelines: 'old', socialInsights: {} } },
       }) as never
     )
 

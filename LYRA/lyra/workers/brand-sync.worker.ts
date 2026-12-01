@@ -4,7 +4,6 @@ import { redis } from '@/lib/redis'
 import { prisma } from '@/lib/prisma'
 import { scrapeWebsite } from '@/services/brand-intelligence/scraper'
 import { buildBrandProfile } from '@/services/brand-intelligence/profile-builder'
-import { parseWorkspaceGuidelines } from '@/services/brand-intelligence/document-parser'
 import { analyzeSocialPosts } from '@/services/brand-intelligence/social-analyzer'
 import { analyzeEngagement } from '@/services/ai/engagement-analyzer'
 import { brandSyncQueue } from '@/lib/queues'
@@ -40,9 +39,10 @@ export async function processBrandSyncJob(workspaceId: string): Promise<void> {
     }
   }
 
-  const guidelinesText = workspace.brandProfile?.guidelineUrls?.length
-    ? await parseWorkspaceGuidelines(workspace.brandProfile.guidelineUrls)
-    : ''
+  // Previously parsed guideline documents from S3. That upload path had no UI
+  // and no workspace ever used it; removed 2026-12-01. A refresh now rebuilds
+  // from the website crawl and whatever guidelines text was pasted in.
+  const guidelinesText = ''
 
   const socialPosts: string[] = []
   const insights = analyzeSocialPosts(socialPosts)
