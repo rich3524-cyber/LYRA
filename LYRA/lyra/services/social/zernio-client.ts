@@ -79,6 +79,50 @@ export const zernioClient = {
       ...(description ? { description } : {}),
     }),
 
+  // Creates a single-use link the ACCOUNT OWNER opens to connect their own
+  // account, without a Zernio login and without ever sharing their password.
+  //
+  // getConnectUrl below is the other flow: "whoever is in this browser, right
+  // now, connects an account". That is correct when a user connects their own
+  // accounts, and wrong whenever an agency connects on a client's behalf --
+  // Instagram Login attaches whichever account is signed in at instagram.com,
+  // which is how a personal account was once connected to a client workspace.
+  //
+  // loginMethod 'facebook_login' is the reason to prefer this for Instagram:
+  // the owner signs in with Facebook and PICKS the Page linked to their
+  // Instagram account, so there is an explicit selection step instead of an
+  // implicit "whoever is logged in".
+  //
+  // Response shape confirmed live 2026-12-01 against the real API. Two things
+  // a reasonable guess would have got wrong: the payload is wrapped in an
+  // `invite` object, and `profileId` comes back POPULATED as { _id, name }
+  // rather than as the id string that was sent. Only `inviteUrl` is read here,
+  // but the wrapper is typed as returned so the next person does not have to
+  // rediscover it.
+  createPlatformInvite: (
+    platform: string,
+    profileId: string,
+    loginMethod?: 'instagram_login' | 'facebook_login',
+    expiresInDays = 7
+  ) =>
+    req<{
+      invite: {
+        _id: string
+        token: string
+        platform: string
+        profileId: { _id: string; name?: string }
+        expiresAt: string
+        isUsed: boolean
+        loginMethod?: string
+        inviteUrl: string
+      }
+    }>('POST', '/platform-invites', {
+      platform,
+      profileId,
+      ...(loginMethod ? { loginMethod } : {}),
+      expiresInDays,
+    }),
+
   getConnectUrl: (platform: string, profileId: string, redirectUrl: string) =>
     req<{ authUrl: string }>(
       'GET',

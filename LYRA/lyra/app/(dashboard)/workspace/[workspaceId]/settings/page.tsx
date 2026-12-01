@@ -15,6 +15,7 @@ import { TimezoneSelector } from '@/components/lyra/settings/timezone-selector'
 import { EmailMarketingSection } from '@/components/lyra/settings/email-marketing-section'
 import { NotificationsSection } from '@/components/lyra/settings/notifications-section'
 import { TeamSection } from '@/components/lyra/settings/team-section'
+import { SendConnectLinkButton } from '@/components/lyra/settings/send-connect-link-button'
 import { ApprovalSlaSettings } from '@/components/lyra/settings/approval-sla-settings'
 import { hasCrisisAwareAccess, hasNotificationChannelAccess } from '@/lib/plan-access'
 import { PLATFORM_LABELS, getPlatformLabel } from '@/lib/platform-labels'
@@ -255,6 +256,18 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     {isConnected ? 'Reconnect' : 'Connect'}
                   </Link>
                 </div>
+
+                {/* Let the account's owner connect it themselves. Owner-gated,
+                    matching the route -- the Connect button above runs OAuth in
+                    THIS browser, which attaches whichever account is signed in
+                    here, so it is the wrong tool for a client's account. */}
+                {canManageChannels && (
+                  <SendConnectLinkButton
+                    workspaceId={workspace.id}
+                    platform={platform.dbPlatforms[0] as Platform}
+                    platformName={platform.name}
+                  />
+                )}
 
                 {/* Connected accounts */}
                 {connected.length > 0 && (

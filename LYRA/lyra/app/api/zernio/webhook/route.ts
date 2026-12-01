@@ -5,6 +5,7 @@ import { toNormalizedComment } from '@/services/social/provider/mappers'
 import { isSelfComment } from '@/lib/self-comment'
 import { aiRespondQueue } from '@/lib/queues'
 import { checkAndTriggerCrisis } from '@/services/ai/crisis-detector'
+import { fromZernioPlatform } from '@/services/social/provider/platform-map'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,6 +22,12 @@ interface ZernioWebhookEvent {
   account?: {
     id?: string
     accountId?: string
+    // Present on account.connected. Documented by Zernio alongside the
+    // account.connected example; only accountId is relied on for the lookup,
+    // the rest is display data.
+    profileId?: string
+    platform?: string
+    username?: string
   }
 }
 
@@ -184,6 +191,70 @@ export async function POST(req: Request) {
         // including redeliveries of an already-seen comment: crisisActive is
         // checked inside and short-circuits once a crisis is already open.
         await checkAndTriggerCrisis(account.workspaceId, [{ id: comment.id, content: comment.content }])
+        break
+      }
+
+      // Without this, an account connected through a platform-invite link --
+      // the flow where the CLIENT connects their own account, rather than an
+      // operator doing it in a browser -- exists in Zernio and never appears
+      // in LYRA at all. The interactive connect flow writes its SocialAccount
+      // row in its own OAuth callback (app/api/zernio/connect/callback), which
+      // an invite link never passes through.
+      case 'account.connected': {
+        const connected = payload.account
+        if (!connected?.accountId || !connected.profileId || !connected.platform) break
+
+        // The workspace is identified by the Zernio profile the account landed
+        // in. ZERNIO_API_KEY spans every tenant, so an unrecognised profile is
+        // another customer's and must be ignored rather than guessed at.
+        const workspace = await prisma.workspace.findFirst({
+          where:  { zernioProfileId: connected.profileId },
+          select: { id: true },
+        })
+        if (!workspace) {
+          console.warn(`Zernio account.connected for unknown profile ${connected.profileId} -- ignoring`)
+          break
+        }
+
+        const platform = fromZernioPlatform(connected.platform)
+        if (!platform) {
+          console.warn(`Zernio account.connected for unmapped platform "${connected.platform}" -- ignoring`)
+          break
+        }
+
+        const username = connected.username ?? connected.accountId
+
+        // platformId is the Zernio accountId, matching what the interactive
+        // callback stores -- the two paths must agree or the same account
+        // connected twice would produce two rows.
+        await prisma.socialAccount.upsert({
+          where: {
+            workspaceId_platform_platformId: {
+              workspaceId: workspace.id,
+              platform,
+              platformId:  connected.accountId,
+            },
+          },
+          create: {
+            workspaceId:     workspace.id,
+            platform,
+            platformId:      connected.accountId,
+            handle:          username,
+            name:            username,
+            accessToken:     null,
+            provider:        'ZERNIO',
+            zernioAccountId: connected.accountId,
+          },
+          // Reconnecting an account that was previously disconnected must
+          // flip isActive back, or the sync keeps skipping it.
+          update: {
+            handle:          username,
+            name:            username,
+            provider:        'ZERNIO',
+            zernioAccountId: connected.accountId,
+            isActive:        true,
+          },
+        })
         break
       }
 
