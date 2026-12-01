@@ -10,6 +10,7 @@ export const NOTIFICATION_EVENTS = [
   'COMMENT_ESCALATED',
   'POST_FAILED',
   'POST_PENDING_APPROVAL',
+  'POST_CHANGES_REQUESTED',
   'APPROVAL_SLA_BREACH',
   'POST_PUBLISHED',
 ] as const
@@ -62,6 +63,11 @@ export const EVENT_META: Record<NotificationEvent, EventMeta> = {
   POST_PENDING_APPROVAL: {
     label:       'New post pending approval',
     description: 'A post was submitted and is waiting for a reviewer.',
+    defaultOn:   true,
+  },
+  POST_CHANGES_REQUESTED: {
+    label:       'Changes requested on a post',
+    description: 'A reviewer sent a post back with feedback instead of approving it.',
     defaultOn:   true,
   },
   APPROVAL_SLA_BREACH: {
