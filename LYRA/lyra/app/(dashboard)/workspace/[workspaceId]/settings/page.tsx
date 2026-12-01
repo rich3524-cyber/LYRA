@@ -14,6 +14,7 @@ import { FacebookPagePicker } from '@/components/lyra/settings/facebook-page-pic
 import { TimezoneSelector } from '@/components/lyra/settings/timezone-selector'
 import { EmailMarketingSection } from '@/components/lyra/settings/email-marketing-section'
 import { NotificationsSection } from '@/components/lyra/settings/notifications-section'
+import { TeamSection } from '@/components/lyra/settings/team-section'
 import { ApprovalSlaSettings } from '@/components/lyra/settings/approval-sla-settings'
 import { hasCrisisAwareAccess, hasNotificationChannelAccess } from '@/lib/plan-access'
 import { PLATFORM_LABELS, getPlatformLabel } from '@/lib/platform-labels'
@@ -106,6 +107,28 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   const canManageChannels = workspace.access.some(
     (a) => a.role === 'AGENCY_ADMIN' || a.role === 'SMB_OWNER'
   )
+
+  // Only owners can invite (the invites route enforces OWNER_ROLES), so the
+  // section is hidden rather than rendered into a guaranteed 403 -- the same
+  // reasoning as canManageChannels above.
+  const members = canManageChannels
+    ? (await prisma.workspaceAccess.findMany({
+        where:   { workspaceId: workspace.id },
+        select:  { id: true, role: true, user: { select: { email: true, name: true } } },
+        orderBy: { createdAt: 'asc' },
+      })).map((a) => ({ id: a.id, email: a.user.email, name: a.user.name, role: a.role }))
+    : []
+
+  // Same owner gate. The token is deliberately not selected -- it is the
+  // invitee's bearer credential and is returned exactly once, by the POST that
+  // creates it.
+  const pendingInvites = canManageChannels
+    ? (await prisma.workspaceInvite.findMany({
+        where:   { workspaceId: workspace.id, acceptedAt: null, revokedAt: null },
+        select:  { id: true, email: true, role: true, expiresAt: true },
+        orderBy: { createdAt: 'desc' },
+      })).map((i) => ({ ...i, expiresAt: i.expiresAt.toISOString() }))
+    : []
 
   const accounts = await prisma.socialAccount.findMany({
     where: { workspaceId, isActive: true },
@@ -350,6 +373,15 @@ export default async function SettingsPage({ params, searchParams }: Props) {
         hasAccess={hasNotifications}
         canManage={canManageChannels}
       />
+
+      {/* Team & client access */}
+      {canManageChannels && (
+        <TeamSection
+          workspaceId={workspace.id}
+          members={members}
+          initialInvites={pendingInvites}
+        />
+      )}
 
       {/* Email Marketing */}
       <EmailMarketingSection workspaceId={workspace.id} />
