@@ -25,6 +25,7 @@ model User {
   posts           Post[]
   approvals       PostApproval[]
   mcpAuditLogs    McpAuditLog[]
+  invitesSent     WorkspaceInvite[] @relation("InvitesSent")
 }
 
 enum UserRole {
@@ -121,6 +122,43 @@ model Workspace {
   emailIntegrations   EmailIntegration[]
   notificationChannel NotificationChannel?
   reviews             Review[]
+  invites             WorkspaceInvite[]
+}
+
+// A pending grant of workspace access, claimed by the invitee on first login.
+//
+// Exists because nothing else in the codebase could create a WorkspaceAccess
+// row for anyone but the person who created the workspace (or the paying
+// signup). CLIENT_VIEW and CLIENT_APPROVE were enforced correctly everywhere
+// and assignable nowhere, so the client-facing half of the product had no
+// onboarding path at all.
+//
+// Bound to an email, not just a token. The token alone makes the link
+// unguessable; the email binding is what stops a forwarded link granting a
+// stranger access to a client's workspace. A WorkspaceAccess row is a
+// standing grant over real customer data, so it is deliberately stricter than
+// OnboardingToken, whose worst case is someone editing a brand brief.
+model WorkspaceInvite {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // Stored lowercased; compared against the Auth0 profile email that
+  // lib/auth.ts upserts onto User at first login.
+  email       String
+  role        UserRole
+  // uuid(), not cuid(), for the same reason as OnboardingToken.token: 122 bits
+  // of CSPRNG entropy, because this value travels in a URL to someone who is
+  // not yet authenticated.
+  token       String    @unique @default(uuid())
+  invitedById String
+  invitedBy   User      @relation("InvitesSent", fields: [invitedById], references: [id])
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId])
+  @@index([email])
 }
 
 // A Slack (or, later, Teams) channel that LYRA posts event alerts into.

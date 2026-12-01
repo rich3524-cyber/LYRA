@@ -40,3 +40,27 @@ export const APPROVER_ROLES: readonly UserRole[] = ['PLATFORM_OWNER', 'AGENCY_AD
 // holds no workspace-scoped authority anywhere in the codebase except
 // APPROVER_ROLES above. See LYRA-Permissions-Matrix.md.
 export const OWNER_ROLES: readonly UserRole[] = ['AGENCY_ADMIN', 'SMB_OWNER'] as const
+
+// Roles an existing owner may grant through a workspace invite.
+//
+// PLATFORM_OWNER is excluded deliberately. It carries no distinct authority
+// anywhere in the codebase -- it appears only in APPROVER_ROLES above, so its
+// effective privileges equal AGENCY_MEMBER (see LYRA-Permissions-Matrix.md
+// section 6.1). Offering it in an invite would hand out a role whose meaning
+// nobody has defined, and any future decision to give it meaning would
+// retroactively escalate everyone who had already been granted it.
+//
+// Everything else is offered. An inviter must already hold OWNER_ROLES, so
+// allowing them to grant AGENCY_ADMIN or SMB_OWNER is not an escalation --
+// they could create a workspace and take that role anyway.
+export const INVITABLE_ROLES: readonly UserRole[] = [
+  'AGENCY_ADMIN',
+  'AGENCY_MEMBER',
+  'SMB_OWNER',
+  'CLIENT_APPROVE',
+  'CLIENT_VIEW',
+] as const
+
+export function isInvitableRole(role: string): role is UserRole {
+  return (INVITABLE_ROLES as readonly string[]).includes(role)
+}
