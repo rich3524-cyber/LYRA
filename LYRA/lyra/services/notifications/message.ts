@@ -47,6 +47,17 @@ export type NotificationInput =
       authorName?: string | null
     }
   | {
+      event: 'POST_CHANGES_REQUESTED'
+      workspaceName: string
+      platform: string
+      excerpt: string
+      // The reviewer's feedback. The entire point of the event -- a bare
+      // "changes requested" with no note is the blunt rejection this flow
+      // exists to replace.
+      notes: string
+      reviewerName?: string | null
+    }
+  | {
       event: 'APPROVAL_SLA_BREACH'
       workspaceName: string
       platform: string
@@ -158,6 +169,21 @@ export function buildMessage(input: NotificationInput, opts: BuildMessageOptions
         ],
         linkUrl:   `${base}/calendar`,
         linkLabel: 'Review post',
+      }
+
+    case 'POST_CHANGES_REQUESTED':
+      return {
+        title:   `Changes requested — ${input.workspaceName}`,
+        summary: `A reviewer sent a ${input.platform} post back with feedback.`,
+        // The feedback is the message. The post excerpt is secondary context,
+        // so it goes in facts rather than taking the quote slot.
+        quote:   { text: truncate(input.notes) },
+        facts:   [
+          { label: 'Post', value: truncate(input.excerpt, 80) },
+          ...(input.reviewerName ? [{ label: 'Reviewer', value: input.reviewerName }] : []),
+        ],
+        linkUrl:   `${base}/calendar`,
+        linkLabel: 'Open post',
       }
 
     case 'APPROVAL_SLA_BREACH':

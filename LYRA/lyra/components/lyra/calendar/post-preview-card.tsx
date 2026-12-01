@@ -35,6 +35,10 @@ export interface CalendarPost {
   // uses, so the badge and the alert can never disagree. Optional because
   // other producers of this shape (e.g. optimistic client updates) don't set it.
   approvalOverdue?: boolean
+  // Set by GET /api/posts while a reviewer's CHANGES_REQUESTED decision is the
+  // current one. Optional for the same reason as approvalOverdue: optimistic
+  // client-side updates produce this shape too and don't set it.
+  changesRequested?: { notes: string; reviewedAt: string | null } | null
   socialAccount: { platform: string; name: string; platformId: string; adAccountId: string | null }
   boost: PostBoost | null
 }

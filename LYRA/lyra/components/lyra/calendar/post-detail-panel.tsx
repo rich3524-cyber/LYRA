@@ -63,14 +63,18 @@ export function getNextStatuses(
         ]
       }
       return [
-        { value: 'APPROVED', label: 'Approve (no other reviewer available)', variant: 'approve' as const },
-        { value: 'DRAFT',    label: 'Request changes',                      variant: 'reject'  as const },
+        { value: 'APPROVED',        label: 'Approve (no other reviewer available)', variant: 'approve' as const },
+        // REQUEST_CHANGES, not DRAFT. Sending the post to DRAFT via PATCH is
+        // what this button used to do, and the bookkeeping recorded it as a
+        // bare REJECTED with no reason -- a label that promised feedback and a
+        // backend that discarded it.
+        { value: 'REQUEST_CHANGES', label: 'Request changes',                      variant: 'reject'  as const },
       ]
     }
     if (status === 'PENDING_APPROVAL' && canApprove) {
       return [
-        { value: 'APPROVED', label: 'Approve',         variant: 'approve' as const },
-        { value: 'DRAFT',    label: 'Request changes', variant: 'reject'  as const },
+        { value: 'APPROVED',        label: 'Approve',         variant: 'approve' as const },
+        { value: 'REQUEST_CHANGES', label: 'Request changes', variant: 'reject'  as const },
       ]
     }
 
@@ -181,6 +185,8 @@ interface Props {
 export function PostDetailPanel({ post, workspaceId, plan, userRole, clientAccessLevel, hasOtherApprover, currentUserId, onClose, onDeleted, onUpdated }: Props) {
   const [deleting, setDeleting]             = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
+  const [showChangeNotes, setShowChangeNotes] = useState(false)
+  const [changeNotes, setChangeNotes] = useState('')
   const [boosting, setBoosting]             = useState(false)
   const [cancelling, setCancelling]         = useState(false)
   const [selectedBudget, setSelectedBudget]     = useState(2500)
@@ -238,8 +244,42 @@ export function PostDetailPanel({ post, workspaceId, plan, userRole, clientAcces
     }
   }
 
+  async function handleRequestChanges() {
+    if (!post) return
+    const notes = changeNotes.trim()
+    if (!notes) return
+    setUpdatingStatus(true)
+    try {
+      const res = await fetch(`/api/posts/${post.id}/request-changes`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ notes }),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => null) as { error?: string } | null
+        throw new Error(body?.error ?? 'Could not send this back')
+      }
+      toast.success('Sent back with your feedback')
+      setShowChangeNotes(false)
+      setChangeNotes('')
+      // Merged, not replaced -- the endpoint returns a decision receipt, not a
+      // CalendarPost, and the panel's other fields must survive.
+      onUpdated({ ...post, status: 'DRAFT', changesRequested: { notes, reviewedAt: new Date().toISOString() } })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not send this back')
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
+
   async function handleStatusChange(newStatus: string) {
     if (!post) return
+    // Not a status write at all -- it needs the reviewer's reason first, so
+    // the button opens the note field rather than acting immediately.
+    if (newStatus === 'REQUEST_CHANGES') {
+      setShowChangeNotes(true)
+      return
+    }
     setUpdatingStatus(true)
     try {
       const res = await fetch(`/api/posts/${post.id}`, {
@@ -464,6 +504,20 @@ export function PostDetailPanel({ post, workspaceId, plan, userRole, clientAcces
                 </p>
               )}
 
+              {/* Reviewer feedback. Shown to whoever opens the post, which is
+                  the point -- previously the reason a post came back existed
+                  only in the database. */}
+              {post.changesRequested && (
+                <div className="rounded-lg border border-status-warning/30 bg-status-warning/5 p-3 space-y-1.5">
+                  <p className="font-sans text-[11px] font-medium text-status-warning uppercase tracking-[0.1em]">
+                    Changes requested
+                  </p>
+                  <p className="font-sans text-xs text-text-primary leading-relaxed whitespace-pre-wrap">
+                    {post.changesRequested.notes}
+                  </p>
+                </div>
+              )}
+
               {/* Status transition actions */}
               {nextStatuses.length > 0 && (
                 <div className="space-y-2 pt-1">
@@ -487,6 +541,41 @@ export function PostDetailPanel({ post, workspaceId, plan, userRole, clientAcces
                       {label}
                     </button>
                   ))}
+
+                  {showChangeNotes && (
+                    <div className="space-y-2 pt-1">
+                      <label htmlFor="change-notes" className="sr-only">What needs changing?</label>
+                      <textarea
+                        id="change-notes"
+                        value={changeNotes}
+                        onChange={(e) => setChangeNotes(e.target.value)}
+                        placeholder="What needs changing?"
+                        rows={3}
+                        maxLength={2000}
+                        autoFocus
+                        className="w-full px-3 py-2 rounded-lg bg-background-tertiary border border-background-border text-text-primary font-sans text-xs placeholder:text-text-tertiary focus:outline-none focus:border-background-border-mid transition-colors resize-none"
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleRequestChanges}
+                          disabled={updatingStatus || !changeNotes.trim()}
+                          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-accent-platinum text-background-primary font-sans text-xs font-medium hover:bg-accent-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {updatingStatus && <Loader2 size={10} strokeWidth={1.5} className="animate-spin shrink-0" />}
+                          Send back
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setShowChangeNotes(false); setChangeNotes('') }}
+                          disabled={updatingStatus}
+                          className="px-3 py-2 rounded-lg font-sans text-xs text-text-tertiary hover:text-text-primary transition-colors"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

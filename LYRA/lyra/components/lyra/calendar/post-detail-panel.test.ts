@@ -13,7 +13,7 @@ describe('getNextStatuses', () => {
         const options = getNextStatuses('PENDING_APPROVAL', role, 'APPROVE', false)
         expect(options).toEqual([
           { value: 'APPROVED', label: 'Approve', variant: 'approve' },
-          { value: 'DRAFT', label: 'Request changes', variant: 'reject' },
+          { value: 'REQUEST_CHANGES', label: 'Request changes', variant: 'reject' },
         ])
       })
     }
@@ -89,7 +89,7 @@ describe('getNextStatuses', () => {
       const options = getNextStatuses('PENDING_APPROVAL', 'AGENCY_ADMIN', 'APPROVE', true)
       expect(options).toEqual([
         { value: 'APPROVED', label: 'Approve', variant: 'approve' },
-        { value: 'DRAFT', label: 'Request changes', variant: 'reject' },
+        { value: 'REQUEST_CHANGES', label: 'Request changes', variant: 'reject' },
       ])
     })
   })
@@ -102,7 +102,7 @@ describe('getNextStatuses', () => {
       const options = getNextStatuses('PENDING_APPROVAL', 'AGENCY_ADMIN', 'APPROVE', false, false, true)
       expect(options).toEqual([
         { value: 'APPROVED', label: 'Approve', variant: 'approve' },
-        { value: 'DRAFT', label: 'Request changes', variant: 'reject' },
+        { value: 'REQUEST_CHANGES', label: 'Request changes', variant: 'reject' },
       ])
     })
 
@@ -123,7 +123,7 @@ describe('getNextStatuses', () => {
       const options = getNextStatuses('PENDING_APPROVAL', 'AGENCY_ADMIN', 'APPROVE', false, true, false)
       expect(options).toEqual([
         { value: 'APPROVED', label: 'Approve (no other reviewer available)', variant: 'approve' },
-        { value: 'DRAFT', label: 'Request changes', variant: 'reject' },
+        { value: 'REQUEST_CHANGES', label: 'Request changes', variant: 'reject' },
       ])
     })
 
@@ -134,8 +134,24 @@ describe('getNextStatuses', () => {
       const options = getNextStatuses('PENDING_APPROVAL', 'AGENCY_ADMIN', 'APPROVE', false)
       expect(options).toEqual([
         { value: 'APPROVED', label: 'Approve', variant: 'approve' },
-        { value: 'DRAFT', label: 'Request changes', variant: 'reject' },
+        { value: 'REQUEST_CHANGES', label: 'Request changes', variant: 'reject' },
       ])
+    })
+  })
+
+  // "Request changes" used to be value 'DRAFT', which went through the plain
+  // PATCH status path -- the bookkeeping then recorded it as a bare REJECTED
+  // with no reason, so a button labelled "Request changes" discarded the
+  // changes being requested. It is now its own action, routed to
+  // POST /api/posts/[id]/request-changes, which requires a note.
+  describe('Request changes is not a plain status write', () => {
+    it('never offers DRAFT as the request-changes value', () => {
+      for (const role of ['PLATFORM_OWNER', 'AGENCY_ADMIN', 'AGENCY_MEMBER', 'SMB_OWNER', 'CLIENT_APPROVE']) {
+        const options = getNextStatuses('PENDING_APPROVAL', role, 'APPROVE', false)
+        const requestChanges = options.find((o) => o.label === 'Request changes')
+        expect(requestChanges, `role ${role}`).toBeDefined()
+        expect(requestChanges!.value, `role ${role}`).toBe('REQUEST_CHANGES')
+      }
     })
   })
 })

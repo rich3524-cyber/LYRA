@@ -82,7 +82,7 @@ export async function GET(req: Request) {
           createdAt: true,
           socialAccount: { select: { platform: true, name: true, platformId: true, adAccountId: true } },
           boost: true,
-          approval: { select: { submittedAt: true } },
+          approval: { select: { submittedAt: true, status: true, notes: true, reviewedAt: true } },
         },
         orderBy: { createdAt: 'desc' },
         // Safety cap -- the `month` filter naturally bounds calendar-view requests,
@@ -110,6 +110,17 @@ export async function GET(req: Request) {
           slaConfig,
           now
         ),
+      // Reviewer feedback, surfaced so the person who has to act on it can
+      // actually read it. Without this the "Request changes" action sends a
+      // post back to DRAFT with the reason visible only in the database.
+      //
+      // Only shown while CHANGES_REQUESTED is the current decision: once the
+      // post is resubmitted and approved, stale feedback on screen is worse
+      // than none.
+      changesRequested:
+        approval?.status === 'CHANGES_REQUESTED' && approval.notes
+          ? { notes: approval.notes, reviewedAt: approval.reviewedAt }
+          : null,
     }))
 
     return NextResponse.json(withSla)
