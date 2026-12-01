@@ -48,7 +48,6 @@ model Agency {
   stripeCustomerId String?  @unique
   stripeSubId      String?  @unique
   crisisAwareSubId String?  @unique
-  maxWorkspaces    Int      @default(-1)
   maxAutonomy      Autonomy @default(FULL)
   foundingMember   Boolean  @default(false)
   createdAt        DateTime @default(now())
@@ -75,7 +74,6 @@ model Workspace {
   websiteUrl            String?
   agencyId              String?
   agency                Agency?      @relation(fields: [agencyId], references: [id])
-  ownerId               String?
   plan                  Plan         @default(STARTER)
   stripeCustomerId      String?      @unique
   clientAccessLevel     ClientAccess @default(NONE)
@@ -259,7 +257,6 @@ model SocialAccount {
   accessToken          String?
   refreshToken         String?
   tokenExpiry          DateTime?
-  webhookId            String?
   isActive             Boolean            @default(true)
   // Written by workers/comment-monitor.worker.ts at the end of every sync
   // attempt, success or failure. Until 2026-11-06 lastCommentSyncAt existed
@@ -398,7 +395,6 @@ model Comment {
   authorHandle      String?
   content           String
   sentiment         Sentiment?
-  requiresResponse  Boolean       @default(false)
   isEscalated       Boolean       @default(false)
   escalationReason  String?
   status            CommentStatus @default(PENDING)
@@ -509,11 +505,8 @@ model BrandProfile {
   postingPatterns         Json?
   suggestedCrisisKeywords Json?
   websiteData             Json?
-  socialData              Json?
   lastScrapedAt           DateTime?
-  lastSocialSyncAt        DateTime?
   lastUpdatedAt           DateTime?
-  vectorEmbedding         Bytes?
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 }
@@ -632,7 +625,6 @@ model SeoContent {
   type        SeoContentType
   content     String
   aiGenerated Boolean        @default(false)
-  approvedAt  DateTime?
   createdAt   DateTime       @default(now())
 }
 
