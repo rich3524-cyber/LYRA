@@ -76,7 +76,6 @@ function makeDeps(overrides: {
     authorHandle: '@janedoe',
     content: 'Great product!',
     sentiment: 'POSITIVE',
-    requiresResponse: true,
     isEscalated: false,
     escalationReason: null,
     status: 'PENDING',
