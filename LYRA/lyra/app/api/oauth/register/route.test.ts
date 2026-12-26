@@ -5,10 +5,19 @@ vi.mock('@/lib/auth0-management', () => ({
   getOrCreateAuth0Client: vi.fn(),
 }))
 
-vi.mock('@/lib/rate-limit', () => ({
-  checkRateLimit: vi.fn(),
-  getClientIp:    vi.fn(() => '127.0.0.1'),
-}))
+vi.mock('@/lib/rate-limit', async () => {
+  // rateLimitUnavailableResponse is the real one -- it is a pure NextResponse
+  // builder with no Redis involvement, and asserting on a stubbed 503 would
+  // only prove the stub works.
+  const { rateLimitUnavailableResponse } = await vi.importActual<
+    typeof import('@/lib/rate-limit')
+  >('@/lib/rate-limit')
+  return {
+    checkRateLimit: vi.fn(),
+    getClientIp:    vi.fn(() => '127.0.0.1'),
+    rateLimitUnavailableResponse,
+  }
+})
 
 import { getOrCreateAuth0Client } from '@/lib/auth0-management'
 import { checkRateLimit } from '@/lib/rate-limit'
@@ -156,6 +165,24 @@ describe('POST /api/oauth/register', () => {
     expect(res.status).toBe(429)
     const body = await res.json()
     expect(body.error).toBe('invalid_client_metadata')
+    expect(getOrCreateAuth0Client).not.toHaveBeenCalled()
+  })
+
+  // Unauthenticated + provisions real Auth0 tenant state, so this route opts
+  // out of the fail-open default. Registration is rare by design (5 per 10
+  // min), so refusing during a Redis outage costs almost no real traffic.
+  it('asks for the fail-closed policy', async () => {
+    await POST(req({ redirect_uris: ['https://claude.ai/callback'] }))
+    expect(checkRateLimit).toHaveBeenCalledWith(expect.any(String), 5, 600, 'deny')
+  })
+
+  it('returns 503 with Retry-After, not 429, when Redis is unreachable', async () => {
+    vi.mocked(checkRateLimit).mockResolvedValue({ allowed: false, remaining: 0, degraded: true })
+
+    const res = await POST(req({ redirect_uris: ['https://claude.ai/callback'] }))
+
+    expect(res.status).toBe(503)
+    expect(res.headers.get('Retry-After')).toBe('60')
     expect(getOrCreateAuth0Client).not.toHaveBeenCalled()
   })
 })
