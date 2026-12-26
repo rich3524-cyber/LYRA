@@ -74,7 +74,7 @@
   --color-status-error:   #f87171;
   --color-status-info:    #60a5fa;
 
-  /* Typography — CSS vars injected by next/font/google in layout.tsx */
+  /* Typography — CSS vars injected by next/font/local in layout.tsx */
   --font-display: var(--font-instrument-serif), "Playfair Display", Georgia, serif;
   --font-sans:    var(--font-dm-sans), "DM Sans", system-ui, sans-serif;
   --font-mono:    var(--font-geist-mono), "JetBrains Mono", monospace;

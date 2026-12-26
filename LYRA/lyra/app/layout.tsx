@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { DM_Sans, Instrument_Serif, Geist_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import Script from 'next/script'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from 'sonner'
@@ -11,24 +11,44 @@ const GTM_ID  = 'GTM-KH28ZQGJ'
 const GA_ID   = 'G-ZX3Y84SH8T'
 const META_ID = '1016046914329329'
 
-const dmSans = DM_Sans({
+// Self-hosted rather than next/font/google (26 Dec 2026). next/font/google
+// downloads from fonts.googleapis.com during `next build`, which made every
+// CI build depend on reaching Google. On a cold cache that is a single point
+// of failure: run #659 failed with six "Can't resolve
+// '@vercel/turbopack-next/internal/font/google/font'" errors -- one per DM
+// Sans weight per unicode range -- on a branch that touched nothing but
+// workers/. The same commit passed on a re-run with no code change.
+//
+// These are the exact same three families at the exact same weights, the
+// `latin` subset each `subsets: ['latin']` call already requested, taken from
+// the files Google itself was serving. DM Sans's latin file is a variable
+// font spanning 300-500, so one file covers all three weights the design
+// system uses. All three are SIL Open Font License 1.1; see the OFL.txt
+// alongside each file in app/fonts/.
+//
+// adjustFontFallback is left at its default on purpose: next/font already
+// injects a metric-matched fallback face to limit layout shift while the real
+// font loads, and that is unchanged from the next/font/google behaviour this
+// replaces. It is not a font choice, so it does not cut across the design
+// system's "DM Sans / Instrument Serif / Geist Mono only" rule.
+const dmSans = localFont({
+  src: './fonts/dm-sans-latin-variable.woff2',
   variable: '--font-dm-sans',
-  subsets: ['latin'],
-  weight: ['300', '400', '500'],
+  weight: '300 500',
   display: 'swap',
 })
 
-const instrumentSerif = Instrument_Serif({
+const instrumentSerif = localFont({
+  src: './fonts/instrument-serif-latin-400.woff2',
   variable: '--font-instrument-serif',
-  subsets: ['latin'],
-  weight: ['400'],
+  weight: '400',
   display: 'swap',
 })
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: './fonts/geist-mono-latin-400.woff2',
   variable: '--font-geist-mono',
-  subsets: ['latin'],
-  weight: ['400'],
+  weight: '400',
   display: 'swap',
 })
 
