@@ -11,6 +11,7 @@ import brandSyncWorker from './brand-sync.worker'
 import { competitorMonitorWorker } from './competitor-monitor.worker'
 import metricsSyncWorker from './metrics-sync.worker'
 import notificationWorker from './notification.worker'
+import { installRedisThrottleBreaker } from './redis-throttle-breaker'
 
 const workers = [
   postPublisherWorker,
@@ -21,6 +22,14 @@ const workers = [
   metricsSyncWorker,
   notificationWorker,
 ]
+
+// Attached here rather than in the 7 individual worker files because it acts
+// on the fleet as a whole: one worker seeing a throttle reply means Redis is
+// throttling this account, so all 7 must back off together. Pausing only the
+// one that happened to notice would leave the other six holding the throttle
+// open. See redis-throttle-breaker.ts for why retrying is actively harmful
+// here.
+const redisBreaker = installRedisThrottleBreaker(workers)
 
 console.log(`[workers] All ${workers.length} workers started`)
 
@@ -44,7 +53,17 @@ const healthServer = createServer((req, res) => {
   ]).then(([dbOk, redisOk]) => {
     const healthy = dbOk && redisOk
     res.writeHead(healthy ? 200 : 503, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify({ status: healthy ? 'ok' : 'degraded', database: dbOk, redis: redisOk, workers: workers.length }))
+    // throttlePause distinguishes "the fleet is deliberately backed off
+    // because Redis is throttling this account" from "the fleet is broken".
+    // Both otherwise show redis: false, and on 26 Dec that ambiguity cost an
+    // hour of looking at Upstash instead of at us.
+    res.end(JSON.stringify({
+      status: healthy ? 'ok' : 'degraded',
+      database: dbOk,
+      redis: redisOk,
+      workers: workers.length,
+      ...(redisBreaker.isPaused() ? { throttlePause: true, nextPauseMs: redisBreaker.currentPauseMs() } : {}),
+    }))
   })
 })
 healthServer.listen(HEALTH_PORT, () => {
@@ -63,6 +82,10 @@ async function shutdown(signal: string) {
   if (shuttingDown) return
   shuttingDown = true
   console.log(`[workers] ${signal} received — draining ${workers.length} workers...`)
+
+  // Before draining: otherwise a pending resume timer can fire mid-drain and
+  // resume workers that close() is in the middle of shutting down.
+  redisBreaker.stop()
 
   const timeout = new Promise<void>((resolve) => setTimeout(resolve, 25_000))
   // allSettled, not all -- one worker's close() rejecting must not abandon
