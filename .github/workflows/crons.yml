@@ -16,8 +16,27 @@ jobs:
         env:
           CRON_URL:  ${{ secrets.APP_BASE_URL }}/api/cron/sync-comments
           CRON_AUTH: Bearer ${{ secrets.CRON_SECRET }}
+          JOB_LABEL: sync-comments
         run: |
-          curl -f -X GET "$CRON_URL" -H "Authorization: $CRON_AUTH"
+          # Report the HTTP status and body on failure. This was a bare
+          # `curl -f`, whose only output on error is "exit code 22" -- it does
+          # not say whether the app returned 401 (secret mismatch), 404 (wrong
+          # APP_BASE_URL) or 5xx. Every run of this workflow failed from
+          # 24 Dec 2026 and the annotation named none of those, so the
+          # breakage sat unexplained. scripts/cron/trigger.mjs already logs
+          # status + body; this reaches parity without needing a checkout.
+          code=$(curl -sS -o /tmp/cron-body.txt -w '%{http_code}' \
+                   -X GET "$CRON_URL" -H "Authorization: $CRON_AUTH") || code=000
+          echo "HTTP $code"
+          head -c 500 /tmp/cron-body.txt || true
+          echo
+          case "$code" in
+            2??) ;;
+            000) echo "::error::$JOB_LABEL: request did not complete (is APP_BASE_URL set?)"; exit 1 ;;
+            401|403) echo "::error::$JOB_LABEL: HTTP $code -- the CRON_SECRET repo secret does not match the app's"; exit 1 ;;
+            404) echo "::error::$JOB_LABEL: HTTP 404 -- APP_BASE_URL is wrong or the route moved"; exit 1 ;;
+            *) echo "::error::$JOB_LABEL: HTTP $code"; exit 1 ;;
+          esac
 
   sync-metrics:
     if: github.event.schedule == '0 * * * *'
@@ -27,8 +46,27 @@ jobs:
         env:
           CRON_URL:  ${{ secrets.APP_BASE_URL }}/api/cron/sync-metrics
           CRON_AUTH: Bearer ${{ secrets.CRON_SECRET }}
+          JOB_LABEL: sync-metrics
         run: |
-          curl -f -X GET "$CRON_URL" -H "Authorization: $CRON_AUTH"
+          # Report the HTTP status and body on failure. This was a bare
+          # `curl -f`, whose only output on error is "exit code 22" -- it does
+          # not say whether the app returned 401 (secret mismatch), 404 (wrong
+          # APP_BASE_URL) or 5xx. Every run of this workflow failed from
+          # 24 Dec 2026 and the annotation named none of those, so the
+          # breakage sat unexplained. scripts/cron/trigger.mjs already logs
+          # status + body; this reaches parity without needing a checkout.
+          code=$(curl -sS -o /tmp/cron-body.txt -w '%{http_code}' \
+                   -X GET "$CRON_URL" -H "Authorization: $CRON_AUTH") || code=000
+          echo "HTTP $code"
+          head -c 500 /tmp/cron-body.txt || true
+          echo
+          case "$code" in
+            2??) ;;
+            000) echo "::error::$JOB_LABEL: request did not complete (is APP_BASE_URL set?)"; exit 1 ;;
+            401|403) echo "::error::$JOB_LABEL: HTTP $code -- the CRON_SECRET repo secret does not match the app's"; exit 1 ;;
+            404) echo "::error::$JOB_LABEL: HTTP 404 -- APP_BASE_URL is wrong or the route moved"; exit 1 ;;
+            *) echo "::error::$JOB_LABEL: HTTP $code"; exit 1 ;;
+          esac
 
   brand-refresh:
     if: github.event.schedule == '0 2 * * 0'
@@ -38,8 +76,27 @@ jobs:
         env:
           CRON_URL:  ${{ secrets.APP_BASE_URL }}/api/cron/brand-refresh
           CRON_AUTH: Bearer ${{ secrets.CRON_SECRET }}
+          JOB_LABEL: brand-refresh
         run: |
-          curl -f -X GET "$CRON_URL" -H "Authorization: $CRON_AUTH"
+          # Report the HTTP status and body on failure. This was a bare
+          # `curl -f`, whose only output on error is "exit code 22" -- it does
+          # not say whether the app returned 401 (secret mismatch), 404 (wrong
+          # APP_BASE_URL) or 5xx. Every run of this workflow failed from
+          # 24 Dec 2026 and the annotation named none of those, so the
+          # breakage sat unexplained. scripts/cron/trigger.mjs already logs
+          # status + body; this reaches parity without needing a checkout.
+          code=$(curl -sS -o /tmp/cron-body.txt -w '%{http_code}' \
+                   -X GET "$CRON_URL" -H "Authorization: $CRON_AUTH") || code=000
+          echo "HTTP $code"
+          head -c 500 /tmp/cron-body.txt || true
+          echo
+          case "$code" in
+            2??) ;;
+            000) echo "::error::$JOB_LABEL: request did not complete (is APP_BASE_URL set?)"; exit 1 ;;
+            401|403) echo "::error::$JOB_LABEL: HTTP $code -- the CRON_SECRET repo secret does not match the app's"; exit 1 ;;
+            404) echo "::error::$JOB_LABEL: HTTP 404 -- APP_BASE_URL is wrong or the route moved"; exit 1 ;;
+            *) echo "::error::$JOB_LABEL: HTTP $code"; exit 1 ;;
+          esac
 
   publish-due-posts:
     # Backstop only. As of 2026-08-13 the primary trigger is a Railway cron
@@ -55,5 +112,24 @@ jobs:
         env:
           CRON_URL:  ${{ secrets.APP_BASE_URL }}/api/cron/publish-due-posts
           CRON_AUTH: Bearer ${{ secrets.CRON_SECRET }}
+          JOB_LABEL: publish-due-posts
         run: |
-          curl -f -X GET "$CRON_URL" -H "Authorization: $CRON_AUTH"
+          # Report the HTTP status and body on failure. This was a bare
+          # `curl -f`, whose only output on error is "exit code 22" -- it does
+          # not say whether the app returned 401 (secret mismatch), 404 (wrong
+          # APP_BASE_URL) or 5xx. Every run of this workflow failed from
+          # 24 Dec 2026 and the annotation named none of those, so the
+          # breakage sat unexplained. scripts/cron/trigger.mjs already logs
+          # status + body; this reaches parity without needing a checkout.
+          code=$(curl -sS -o /tmp/cron-body.txt -w '%{http_code}' \
+                   -X GET "$CRON_URL" -H "Authorization: $CRON_AUTH") || code=000
+          echo "HTTP $code"
+          head -c 500 /tmp/cron-body.txt || true
+          echo
+          case "$code" in
+            2??) ;;
+            000) echo "::error::$JOB_LABEL: request did not complete (is APP_BASE_URL set?)"; exit 1 ;;
+            401|403) echo "::error::$JOB_LABEL: HTTP $code -- the CRON_SECRET repo secret does not match the app's"; exit 1 ;;
+            404) echo "::error::$JOB_LABEL: HTTP 404 -- APP_BASE_URL is wrong or the route moved"; exit 1 ;;
+            *) echo "::error::$JOB_LABEL: HTTP $code"; exit 1 ;;
+          esac
