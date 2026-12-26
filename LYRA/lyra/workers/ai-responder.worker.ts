@@ -9,6 +9,7 @@ import { rollbackCommentClaim } from '@/lib/comment-rollback'
 import { checkAiReplyCap, aiReplyCapEscalationReason } from '@/lib/comment-thread'
 import { processAiReviewResponseJob, type AiReviewResponseJobData } from './ai-review-responder.worker'
 import type { Sentiment } from '@prisma/client'
+import { WORKER_DRAIN_DELAY } from '@/lib/worker-options'
 
 interface AiResponseJobData {
   commentId: string
@@ -331,7 +332,7 @@ const worker = new Worker(
     }
     return processAiResponseJob(job.data as AiResponseJobData)
   },
-  { connection: redis, concurrency: 5 }
+  { connection: redis, concurrency: 5, drainDelay: WORKER_DRAIN_DELAY }
 )
 
 worker.on('failed', (job, err) => {

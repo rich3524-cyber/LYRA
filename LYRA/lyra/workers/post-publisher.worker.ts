@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getProvider } from '@/services/social/provider'
 import { getPlatformLabel } from '@/lib/platform-labels'
 import { notifyChannel } from '@/services/notifications/channel-notifier'
+import { WORKER_DRAIN_DELAY } from '@/lib/worker-options'
 
 interface PublishJobData {
   postId: string
@@ -155,7 +156,7 @@ export async function processPublishJob(jobData: PublishJobData, deps: PublishJo
 const worker = new Worker(
   'post-publishing',
   (job) => processPublishJob(job.data as PublishJobData),
-  { connection: redis, concurrency: 5 }
+  { connection: redis, concurrency: 5, drainDelay: WORKER_DRAIN_DELAY }
 )
 
 // BullMQ does not await or catch the promise an event listener returns -- if

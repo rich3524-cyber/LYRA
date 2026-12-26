@@ -9,6 +9,7 @@ import { aiRespondQueue } from '@/lib/queues'
 import { getProvider } from '@/services/social/provider'
 import type { NormalizedReview } from '@/services/social/provider/types'
 import { ZernioApiError } from '@/services/social/zernio-client'
+import { WORKER_DRAIN_DELAY } from '@/lib/worker-options'
 
 interface NormalizedRow {
   platformCommentId: string
@@ -378,7 +379,7 @@ const worker = new Worker(
   async (job) => {
     await processCommentMonitorJob(job.data as CommentMonitorJobData)
   },
-  { connection: redis, concurrency: 10 }
+  { connection: redis, concurrency: 10, drainDelay: WORKER_DRAIN_DELAY }
 )
 
 worker.on('failed', (job, err) => {

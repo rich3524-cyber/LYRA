@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { scrapeCompetitor } from '@/services/competitors/competitor-scraper'
 import { extractThemes } from '@/services/competitors/theme-extractor'
 import { redis } from '@/lib/redis'
+import { WORKER_DRAIN_DELAY } from '@/lib/worker-options'
 
 export const competitorMonitorQueue = new Queue('competitor-monitoring', {
   connection: redis,
@@ -80,7 +81,7 @@ export const competitorMonitorWorker = new Worker(
       }))
     )
   },
-  { connection: redis, concurrency: 10 }
+  { connection: redis, concurrency: 10, drainDelay: WORKER_DRAIN_DELAY }
 )
 
 competitorMonitorWorker.on('failed', (job, err) => {
