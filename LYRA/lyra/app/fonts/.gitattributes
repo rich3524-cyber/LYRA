@@ -1,0 +1,10 @@
+# Font binaries must never go through line-ending conversion -- CRLF
+# translation on a .woff2 corrupts the file, and the breakage shows up as an
+# unreadable font at runtime rather than as a git error. Git's own content
+# detection already classifies these as binary, but that is a heuristic and
+# it depends on the cloner's core.autocrlf; this makes it explicit for
+# everyone, which matters because this repo is worked on from Windows.
+*.woff2 binary
+*.woff  binary
+*.ttf   binary
+*.otf   binary
