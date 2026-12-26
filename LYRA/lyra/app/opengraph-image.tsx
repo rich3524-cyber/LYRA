@@ -140,9 +140,11 @@ export default async function OgImage() {
         {/* Separator line */}
         <div
           style={{
+            // Satori collapses any 1px-high box to 2px wide, whatever the
+            // declared width, so the rule is drawn as a border rather than
+            // as a filled 48x1 div.
             width: 48,
-            height: 1,
-            background: '#333333',
+            borderTop: '1px solid #333333',
             marginBottom: 32,
           }}
         />
