@@ -1,7 +1,7 @@
 // app/api/oauth/register/route.ts
 import { NextResponse } from 'next/server'
 import { getOrCreateAuth0Client } from '@/lib/auth0-management'
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
+import { checkRateLimit, getClientIp, rateLimitUnavailableResponse } from '@/lib/rate-limit'
 
 const MAX_REDIRECT_URIS = 10
 const MAX_STRING_LENGTH = 500
@@ -24,8 +24,15 @@ export async function POST(req: Request) {
   // Registration is expected to be rare (a new MCP client connecting for
   // the first time), so a conservative limit matching klaviyo-subscribe's
   // is appropriate.
-  const { allowed } = await checkRateLimit(`oauth-register:${getClientIp(req)}`, 5, 600)
+  // 'deny' because there is no account behind this call to attribute abuse
+  // to, and what it provisions costs real Auth0 tenant quota -- better to
+  // turn away a rare registration while Redis is unreachable than to leave
+  // the create path uncapped. See RateLimitErrorPolicy in lib/rate-limit.ts.
+  const { allowed, degraded } = await checkRateLimit(`oauth-register:${getClientIp(req)}`, 5, 600, 'deny')
   if (!allowed) {
+    // 503, not 429: the client has not used up its own budget, so a
+    // connector that honours Retry-After should come back and succeed.
+    if (degraded) return rateLimitUnavailableResponse()
     return NextResponse.json(
       { error: 'invalid_client_metadata', error_description: 'Too many registration requests, try again later' },
       { status: 429 }

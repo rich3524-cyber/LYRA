@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server'
 import { subscribeEmail } from '@/lib/klaviyo'
-import { checkRateLimit, rateLimitResponse, getClientIp } from '@/lib/rate-limit'
+import { checkRateLimit, rateLimitResponse, rateLimitUnavailableResponse, getClientIp } from '@/lib/rate-limit'
 
 export async function POST(req: Request) {
   try {
     // Unauthenticated newsletter signup form -- cap per-IP to stop it being used
     // to spam Klaviyo with subscribe requests (list-poisoning / cost abuse).
-    const { allowed } = await checkRateLimit(`klaviyo-subscribe:${getClientIp(req)}`, 5, 600)
-    if (!allowed) return rateLimitResponse()
+    // 'deny' because this is unauthenticated and every call writes to an
+    // external list that costs money and accrues junk -- there is no account
+    // to attribute abuse to if the cap is off. See RateLimitErrorPolicy in
+    // lib/rate-limit.ts.
+    const { allowed, degraded } = await checkRateLimit(`klaviyo-subscribe:${getClientIp(req)}`, 5, 600, 'deny')
+    if (!allowed) return degraded ? rateLimitUnavailableResponse() : rateLimitResponse()
 
     const { email } = await req.json() as { email?: string }
 
