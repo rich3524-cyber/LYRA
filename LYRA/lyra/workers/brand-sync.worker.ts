@@ -7,6 +7,7 @@ import { buildBrandProfile } from '@/services/brand-intelligence/profile-builder
 import { analyzeSocialPosts } from '@/services/brand-intelligence/social-analyzer'
 import { analyzeEngagement } from '@/services/ai/engagement-analyzer'
 import { brandSyncQueue } from '@/lib/queues'
+import { WORKER_DRAIN_DELAY } from '@/lib/worker-options'
 
 export async function queueBrandSync(workspaceId: string) {
   await brandSyncQueue.add(
@@ -101,7 +102,7 @@ const worker = new Worker(
 
     await processBrandSyncJob(workspaceId)
   },
-  { connection: redis, concurrency: 3 }
+  { connection: redis, concurrency: 3, drainDelay: WORKER_DRAIN_DELAY }
 )
 
 worker.on('failed', (job, err) => {
